@@ -1,0 +1,144 @@
+---
+name: website-polish-checklist
+description: Use when building, reviewing or polishing a website or web app so it feels premium and trustworthy. Covers motion and interaction details, backgrounds, loading states, copy and legal "de-slop", speed, and security basics.
+---
+
+# Website polish checklist
+
+Ian's checklist for making a website feel premium. The live version, with an animation of every item, is at https://www.swondon.com/checklist.
+
+## How to use it
+
+**Reviewing a site.** Go through every item below against the code and the running site. For each one, mark it **done**, **missing** or **not relevant**, and give the file or page it applies to. Lead with the missing items that the user will notice most: motion and feedback first, then copy, then speed and security. Don't pad the review with items that don't apply.
+
+**Building or changing UI.** Apply the items that fit what you're building, without being asked: springs and strong ease-out for motion, press feedback on buttons, origin-aware menus, tabular numbers, layered shadows, balanced headlines, skeletons, undo instead of confirm dialogs. Keep animations short (150-300ms), interruptible, and off for prefers-reduced-motion.
+
+**Writing copy.** Follow the De-slop writing items: specific headlines, benefits before features, one to three points per section, no em dashes, no "it's not X, it's Y", proof next to claims, and the main objection answered next to the call to action.
+
+**Security and speed.** Treat the Prevent hacking items as requirements, not suggestions, and flag any that are missing as the highest priority.
+
+## Interaction and motion
+
+- **Shake wrong inputs on error.** A quick side-to-side shake says "no" without a word. On a failed submit, add a class that runs a 300-400ms keyframe of translateX(0, -6px, 6px, -4px, 4px, 0) and turn the border red. Remove the class on animationend so it can run again. Pair it with an error message, because a shake alone is missed by screen readers.
+- **Slide steps in a stepper in the appropriate direction.** Next slides in from the right, back slides in from the left. Track the direction of the last move (+1 or -1) and use it for the enter and exit offsets: the new step comes in from x = 40px * dir while the old one leaves to x = -40px * dir, with a short fade. It tells people where they are in the flow.
+- **Open accordions smoothly.** Panels grow to their content height instead of popping open. Animate grid-template-rows from 0fr to 1fr (with overflow: hidden on the child) over about 250ms ease-out. That animates to the real content height with no measuring. Rotate the chevron in step.
+- **Use springs for animation speeds.** Motion that settles like a physical object, with a hint of overshoot. Use a spring (stiffness, damping, mass) instead of a fixed duration: Framer Motion's type: 'spring', React Spring, or CSS linear() easing generated from a spring. Springs keep their velocity when interrupted, so they never jerk. Keep bounce low (0.1-0.25) for UI.
+- **If you drag past the end of a carousel, add rubber banding.** Dragging past the end resists, then snaps back. Past the edge, move the track by a damped amount: offset = (1 - 1 / (overscroll * 0.55 / width + 1)) * width, the same curve iOS uses. On release, spring back to the edge. It feels physical and says "that's the end".
+- **Concentric border radii.** Inner radius = outer radius minus the padding, so curves stay parallel. When a rounded element sits inside another, set inner radius = outer radius - padding. A 20px card with 8px padding gets 12px children. Equal radii on both look pinched at the corners.
+- **Buttons shrink a tiny bit when you press them.** A 2-4% squeeze on press makes the button feel pushed. On :active, transform: scale(0.97) with a 100-150ms ease-out transition. Keep it small; more than 5% looks like a glitch. Release back with the same timing or a light spring.
+- **Icons blur into each other instead of swapping on press.** Copy becomes a check through a quick blur and scale, not a hard swap. Stack both icons. The outgoing one goes to opacity 0, scale 0.6 and filter: blur(4px); the incoming one does the reverse, both over about 200ms. The eye reads it as one icon changing state.
+- **Number sizes don't jump around when changing (tabular numbers).** Every digit gets the same width, so counters and prices stay still. Add font-variant-numeric: tabular-nums to anything that changes: timers, prices, counters, table columns. Proportional digits (a narrow 1, a wide 0) make the text shimmy on every update.
+- **Center play buttons properly (optical centering).** Nudge a triangle right of true centre so it looks centred. A play triangle's visual weight sits left of its bounding box, so mathematically centred looks off. Shift it right by about 6-10% of the button width (or centre on the triangle's centroid). The same applies to arrows and odd-shaped icons.
+- **Alpha borders for gray borders on colors.** Use a translucent black border so it works on any background. Swap #e5e5e5 borders for rgba(0,0,0,0.1) (or white at low alpha in dark mode). On a coloured surface a gray border looks dirty; an alpha border takes on the surface's hue and stays subtle everywhere.
+- **Layered shadows for a better drop shadow.** Several soft shadows stacked look like real light. Stack 3-5 shadows that double in blur and offset with low opacity each, for example 0 1px 1px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.08), 0 8px 16px rgba(0,0,0,.08), 0 16px 32px rgba(0,0,0,.08). One big shadow looks flat and muddy.
+- **Balanced headlines to get rid of lonely words on the last line.** Spread a headline's words evenly across its lines. Add text-wrap: balance to headings (and text-wrap: pretty to paragraphs). The browser evens out line lengths, so no single word dangles on the last line.
+- **Make menus grow from the button that you clicked on (origin-aware popovers).** A menu scales out of its trigger, not out of thin air. Set transform-origin to the side the menu is anchored to (Radix exposes --radix-popover-content-transform-origin) and animate from scale(0.95) and opacity 0. It ties the menu to what opened it.
+- **Non-robotic animations: start fast, land soft (strong ease-out).** Fast at the start, gentle at the end: feels responsive and natural. Use a strong ease-out such as cubic-bezier(0.23, 1, 0.32, 1) for things entering or reacting to input. Linear looks mechanical and ease-in feels laggy because the motion starts slow right when the user acts.
+- **Masked edges on the scroller.** Content fades out at the edges, hinting there is more to scroll. Apply mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent) to the scroll container. Hide the fade on the side you're already scrolled to.
+- **Tactile buttons (shrink and add a tiny top highlight).** A bright inner top edge and a press squeeze make a button feel physical. Add box-shadow: inset 0 1px 0 rgba(255,255,255,.25) for the lit top edge, a subtle gradient, and scale(0.97) on press. On press, drop the highlight a little so it reads as pushed in.
+- **No hard cuts for new pages, add motion.** Pages fade and slide in so you never lose your place. Animate route changes with a short fade plus a small slide (150-250ms), using the View Transitions API or a layout animation library. Keep it quick; the goal is continuity, not a show.
+  - **Cards grow into the page itself, and vice versa.** Tap a card and it expands into the full page; back shrinks it home. Share an element between the card and the page (view-transition-name, or Framer Motion layoutId) so the card's box morphs into the page header. Reverse it on back.
+- **Options to make your backgrounds look better.** Textured backgrounds give a page depth and character. Pick one texture per surface and keep it quiet behind text. Most can be done in CSS or a small SVG filter, so they cost almost nothing to load.
+  - **Felt texture.** Soft fibrous noise, like a pool table. An SVG feTurbulence (fractalNoise, high frequency) blended over a flat colour at low opacity.
+  - **Fluted glass.** Vertical ribs that refract what's behind. A repeating-linear-gradient of light and dark bands over a blurred, colourful layer. Add backdrop-filter: blur for real glass.
+  - **Thermal gradients.** Heat-map colours: blue to purple to orange to yellow. Layered radial-gradients in a thermal palette, slowly drifting. Keep text on the calm areas.
+  - **Speckled graphite.** Dark grey with fine light flecks. A dark base with high-frequency noise thresholded into specks (feComponentTransfer), at low opacity.
+  - **Single hue landscapes.** Layered hills in shades of one colour. Stacked SVG ridges, each a step lighter as they recede. One hue keeps it calm and on-brand.
+  - **Grainy gradients.** A smooth gradient with film grain on top. A colourful gradient with an SVG noise layer at 15-30% opacity using mix-blend-mode: overlay. The grain also hides colour banding.
+  - **Dithered images.** Images in a few colours with a dot pattern. Render the image through ordered (Bayer) or error-diffusion dithering into 2-4 colours, on a canvas or at build time.
+  - **Contour lines.** Topographic lines like a map. Concentric wavy SVG paths, or a marching-squares pass over noise. Thin strokes at low contrast.
+  - **Cloud sky.** Soft clouds on a blue sky. Blurred white radial-gradients over a sky gradient, drifting slowly. Or SVG turbulence thresholded for puffier clouds.
+  - **Pixel mosaics.** A grid of coloured squares. A small canvas or a grid of cells in a limited palette, scaled up with image-rendering: pixelated.
+  - **Stippled gradients.** A gradient made of dots that get denser. A radial-gradient dot pattern whose dot size grows across the surface, or a mask over a dot grid.
+  - **Blurred photos.** A photo blurred into soft colour. Use a photo with filter: blur(40px) and slight saturation. It gives real-world colour without competing with text.
+  - **Impressionist paintings.** Visible brush strokes, like Monet. A painting (public domain) or generated strokes: many small rotated ellipses in nearby colours.
+  - **Ascii and pixels.** Shading made of text characters. Map brightness to characters such as " .:-=+*#%@" in a monospace grid, on a canvas or pre-rendered.
+- **Skeleton loaders.** Grey shapes in the layout's place while content loads. Render placeholder blocks that match the real layout, with a slow shimmer (a moving gradient, 1.5-2s). It avoids layout shift and feels faster than a spinner.
+  - **Advanced skeleton loaders that aren't boring (have AI generate a few of these).** Skeletons with personality: waves, morphs, staggered reveals. Eight to borrow. Wave and Aurora replace the flat grey sweep, Breathe and Morph suit slow loads, Blur-up and Scan are for images and cards, and Reveal and Typewriter are for text. Whichever you pick, keep it the same size and shape as the content it stands in for, so nothing jumps when the real thing arrives.
+- **Optimistic updates.** Show the result right away, and sync in the background. Update the UI as if the request succeeded (a like, a rename, a moved card), send the request, and roll back with a message if it fails. TanStack Query and React's useOptimistic support this.
+- **Command menu.** Press ⌘K to search and run any action. A keyboard-first palette (cmdk is a good library) that searches pages and actions with fuzzy matching. Open with ⌘K / Ctrl+K, arrow to move, Enter to run.
+- **Shortcut hints.** Show the keyboard shortcut next to the action. Put small <kbd> hints in menus and tooltips (for example "Save ⌘S"). People learn shortcuts by seeing them where they already click.
+- **Undo toasts.** Do it now, offer Undo, instead of asking "are you sure?" Perform destructive actions immediately and show a toast with Undo for about 5 seconds. Delay the real delete until the toast closes. Faster than a confirm dialog and just as safe.
+- **Stale while revalidate.** Show cached data instantly, then refresh it quietly. Render the last known data at once and fetch fresh data in the background (SWR, TanStack Query, or the Cache-Control: stale-while-revalidate header). Swap in the new values when they arrive.
+- **Pre-rendering.** Pages are built ahead of time, so they appear instantly. Render pages at build time (static generation) or prefetch and prerender on hover with the Speculation Rules API. Clicking then shows a finished page.
+- **Blurhash placeholders.** A tiny blurred preview shows while the image loads. Store a BlurHash or ThumbHash string (about 20-30 characters) with each image and paint it immediately, then fade the real image in on load. No grey boxes.
+- **View transitions.** The browser morphs elements between two states or pages. Wrap the DOM update in document.startViewTransition() and give shared elements the same view-transition-name. The browser animates position and size between the two.
+- **Swipe to dismiss sheets.** Drag a bottom sheet down to close it. Let the sheet follow the finger. Dismiss when it passes about 30% of its height or is flicked fast; otherwise spring back. Vaul does this for React.
+- **Interruptible animations.** Change direction mid-animation without a jump. Animate from the current value and velocity, not from the start: use CSS transitions (not keyframes) or springs. A toggle tapped twice quickly should reverse smoothly.
+- **Predictive back.** Swiping back previews the previous page before you commit. On a back swipe, shrink the current page and reveal the previous one under it, tracking the finger. Release past the threshold to go back, or cancel. Android 14+ supports it natively.
+- **Hit slop.** Make small targets easier to tap than they look. Extend the tap area past the visible icon to at least 44x44px with padding or a ::before pseudo-element. Small icons stay small, but taps don't miss.
+- **Safe area insets.** Keep content clear of the notch and the home bar. Add viewport-fit=cover to the viewport meta and pad edges with env(safe-area-inset-top/bottom/left/right), especially for fixed headers, tab bars and bottom buttons.
+- **One-time code autofill.** The SMS code fills itself in from the keyboard. Use <input autocomplete="one-time-code" inputmode="numeric">. iOS and Android offer the code from the message above the keyboard. Use one field, not six boxes.
+- **Continuous corners.** Squircle corners that curve smoothly into the edge. A regular border-radius has a visible kink where the arc meets the straight edge. Continuous corners (iOS style) ease in. Use an SVG mask, the figma-squircle package, or corner-shape: squircle where supported.
+- **Amazon safe triangle.** Moving diagonally to a submenu doesn't close it. While the pointer moves inside the triangle between it and the open submenu, keep the submenu open instead of switching to the hovered row. Amazon's mega menu made this famous.
+- **AI FAQ section: ask AI about the site.** Visitors ask questions and get answers from your own content. An input that sends the question plus your site's content (or a retrieval index of it) to a model, and streams an answer with links. Show a few suggested questions to start.
+- **Password strength check with pretty UI and animations.** A meter that fills and changes colour as the password gets stronger. Score with zxcvbn (not just length rules), show a 4-step bar that animates in, and list what would help. Never block paste.
+
+## De-slop
+
+- **Emil Kowalski's design tools.** Sonner, Vaul and his animation course: polished building blocks. Use Sonner for toasts, Vaul for drawers, and the ideas in animations.dev (springs, ease-out, interruptibility) as a reference for how motion should feel.
+- **Custom 404 page.** A helpful dead end with a way home. Keep the site's header, say plainly the page doesn't exist, and offer search or a few popular links. A little personality helps.
+- **CTA above the fold.** The main action is visible without scrolling. Put the primary button in the first screen on common laptop and phone sizes. Check at 1280x720 and 390x844.
+- **Meta title per page.** Each page has its own tab and search title. Set a unique <title> per page, about 50-60 characters, with the page topic first and the brand last.
+- **Meta description per page.** Each page has its own search snippet. Write a unique meta description per page, about 150-160 characters, that says what the page offers.
+- **Open graph image.** Links show a proper preview card when shared. Add og:title, og:description and a 1200x630 og:image (plus twitter:card = summary_large_image). Generate per-page images if you can.
+- **Favicon set.** A crisp icon at every size, light and dark. Ship favicon.ico (32px), an SVG icon (which can switch for dark mode), apple-touch-icon.png (180px) and a web manifest with 192 and 512px icons.
+- **Robots.txt.** Tells crawlers what to index. Serve /robots.txt that allows what should be indexed, blocks admin and private paths, and points to the sitemap.
+- **Sitemap.xml.** A list of every page for search engines. Generate /sitemap.xml at build time with every public URL and its last-modified date, and submit it in Search Console.
+- **Alt text for every image.** Describe images for screen readers and search. Give meaningful images an alt that says what they show in context. Decorative images get alt="".
+- **Mobile breakpoints.** Layouts reflow cleanly on small screens. Design mobile first and test at 360, 390, 768 and 1280px. No horizontal scroll, readable text without zoom, and tap targets of 44px.
+- **Sticky mobile CTA.** On phones the main action stays at the bottom. On small screens, pin the primary button to the bottom with safe-area padding, once the hero's button has scrolled away.
+- **Loading states.** Every button and view shows that it's working. Disable and show a spinner on buttons while submitting, and use skeletons for content. Never leave a click with no feedback.
+- **Form error states.** Errors appear next to the field, in plain words. Validate on blur and submit, show the message under the field in red with an icon, and keep what the person typed.
+- **Thank-you page.** Confirm the action and say what happens next. After a form or purchase, show a page that confirms it worked, says what happens next and when, and offers a next step.
+- **Privacy policy page.** A real page explaining what data you collect and why. List what you collect, why, who you share it with, how long you keep it, and how to contact you or delete data. Link it in the footer.
+- **Terms page.** The rules for using the site or product. Cover acceptable use, accounts, payments, liability and governing law. Link it in the footer and at sign-up.
+- **Cookie banner.** Ask before setting non-essential cookies. Where required (EU/UK), show Accept and Reject with equal weight, and don't load analytics or ad cookies until accepted.
+- **Analytics installed.** Know what people actually do on the site. Install a privacy-friendly analytics tool (PostHog, Plausible, Vercel Analytics) and track the few events that matter, such as sign-ups and CTA clicks.
+- **Real contact address.** A real address and email build trust. Show a physical or mailing address and a monitored email. Required for some businesses and for email marketing.
+- **New pages for header links, not scroll down to them.** Header links go to real pages, not jumps down one long page. Give each section its own URL so it can be linked, indexed and given its own title. Anchor jumps to the same page confuse the back button.
+- **Add a privacy policy.** Publish one and link it everywhere data is collected. Link it in the footer, on sign-up and next to every form.
+- **Add a terms of service.** Publish one and accept it at sign-up. Link it at sign-up with clear wording such as "By creating an account you agree to the Terms".
+- **Add a refund policy.** Say plainly when and how people get money back. State the window, the conditions and how to ask. Link it at checkout.
+- **Add a cookie policy.** List the cookies you set and why. A table of cookie name, purpose, provider and lifetime, linked from the cookie banner.
+- **Check form consents.** Consent boxes start unchecked and say exactly what they mean. Never pre-tick marketing consent, keep it separate from terms acceptance, and record when consent was given.
+- **No unnecessary data collection.** Only ask for what you need. Every field costs conversions and adds risk. Drop phone, birthday and address unless the product truly needs them.
+- **Audit third party SDKs.** Remove scripts you don't need; they slow the site and leak data. List every third-party script, what it collects and its performance cost. Remove unused ones and load the rest after interaction.
+- **Remove hidden fees.** The price shown is the price paid. Show the full total, including fees and taxes where you can, from the first price people see. Surprise fees at checkout kill trust and are illegal in places.
+- **Remove fake reviews.** Only real reviews from real customers. Delete invented or incentivised-but-undisclosed reviews. Fake reviews are illegal in the US (FTC rule, 2024) and the EU.
+- **Remove unsupported claims.** Don't say "#1" or "best" without proof. Every claim (fastest, #1, trusted by thousands) needs a source you can show, or it goes.
+- **Fix color contrast ratio.** Text is readable: at least 4.5:1 against its background. Check with a contrast tool. Body text needs 4.5:1, large text 3:1 (WCAG AA). Light grey on white usually fails.
+- **Age consent where needed.** Check age before age-restricted content or sign-up. Gate alcohol, gambling and similar content, and get parental consent where the law requires it (for example under-13s in the US).
+- **Unsubscribe link in emails.** Every marketing email has a one-click unsubscribe. Include a visible footer link and the List-Unsubscribe header (Gmail and Yahoo require one-click unsubscribe for bulk senders).
+- **License fonts and images.** Own the rights to every font and image you use. Check font licences cover web use, and use licensed, public-domain or your own images. Keep a record of each licence.
+- **Data deletion request option.** People can ask to have their data deleted. Offer a delete-account button or a clear email path, and actually delete (or anonymise) within the legal window.
+- **Remove em dashes.** Use commas and full stops; heavy em dashes read as AI. Rewrite sentences joined with — into two sentences or use a comma. Text full of em dashes now reads as machine written.
+- **Write specific headlines.** Say exactly what it does, not a vague slogan. Name the thing, who it's for, and the result. Specific beats clever.
+- **Cut needless info.** If it doesn't help the reader decide, delete it. Read each sentence and ask what the reader loses without it. Cut history, filler and repeated points.
+- **1-3 key points per section.** Each section makes one to three points, no more. If a section has five points, split it or cut to the strongest three.
+- **Break up blocks of text.** Short paragraphs, lists and headings, not walls. Keep paragraphs to 2-4 lines on desktop, use lists for parallel items, and add subheadings people can skim.
+- **Make the body text support the headline.** The paragraph proves the headline's promise. The first line under a headline should back it up with a how or a proof, not start a new idea.
+- **Benefits before features.** Lead with what people get, then how. Say the outcome first ("Never miss a bill"), then the feature that delivers it ("Automatic reminders").
+- **Write for lazy people.** Skimmable in five seconds: big point first, short words. Front-load sentences, bold the key phrase, use plain words and one idea per line. Assume nobody reads past the first sentence.
+- **Cut antithesis, cut aphorisms.** Drop "It's not X, it's Y" and slogan-like lines. Rewrite "It's not a tool, it's a movement" into a plain statement of what it is.
+- **Handle the objection before the call to action.** Answer the main worry right before asking. Next to the button, answer the biggest doubt: "No credit card needed", "Cancel anytime", "Free for 14 days".
+- **Proof besides claims.** Show evidence: numbers, logos, quotes, screenshots. Back each claim with something checkable: a customer quote with a name, a real metric, a logo, a demo.
+- **Fix slowness.** Fast pages and fast responses. Measure first (Lighthouse, server timings), then fix the biggest cost. The items below are the usual causes.
+  - **No uncompressed JSON responses.** Gzip or Brotli shrinks JSON by about 80%. Turn on Brotli or gzip for application/json on the server or CDN, and don't return fields the client doesn't use.
+  - **Don't have your app write every row 1 by 1 to the database.** Batch writes into one query. Insert many rows in one statement or a transaction (INSERT ... VALUES (...), (...)). One round trip per row is often 100x slower.
+  - **No single dependency bottleneck.** One slow service shouldn't stall everything. Run independent calls in parallel, add timeouts and fallbacks, and cache results from slow dependencies.
+  - **Don't have your frontend web server rebuild HTML for every user that loads the site.** Cache rendered pages at the edge. Serve static or cached HTML from a CDN (static generation, ISR, or Cache-Control with s-maxage) instead of rendering on every request.
+
+## Prevent hacking
+
+- **Don't commit env to GitHub.** Secrets stay out of the repo. Put .env* in .gitignore, commit only .env.example with names, and rotate any key that was ever pushed. Turn on GitHub secret scanning.
+- **Don't have API keys in the frontend.** Secret keys live on the server, never in browser code. Anything shipped to the browser is public. Call paid or private APIs from a server route that holds the key, and expose only publishable keys.
+- **Have row level security.** The database only returns rows the user owns. Enable RLS on every table (for example in Supabase) with policies like user_id = auth.uid(), so a bug in app code can't leak other users' data.
+- **Check permissions in the backend.** The server checks who can do what, every time. Hiding a button isn't security. Every API route must check the user's session and role before acting.
+- **Rate limit endpoints.** Too many requests get turned away. Limit requests per IP or user on login, sign-up, AI and email endpoints (for example 10 per minute) and return 429.
+- **No SQL string concatenation.** Use parameterised queries, not glued strings. Never build SQL with user input in the string. Use placeholders ($1, ?) or a query builder so input can't become code.
+- **Input validation.** Check every input's type, length and format on the server. Validate with a schema (zod, valibot) at the API boundary and reject anything that doesn't fit, even if the frontend validated too.
+- **CORS policy.** Only your own sites can call your API from a browser. Set Access-Control-Allow-Origin to your exact domains, not *, especially on endpoints that use cookies.
+- **Email verification on sign up.** Confirm the email belongs to the person signing up. Send a verification link or code and limit what unverified accounts can do. It stops fake and stolen-address sign-ups.
+- **File upload validation.** Check file type, size and content before storing it. Check the real type from the file's bytes (not the extension), cap the size, rename files, store them off your web root, and scan if you can.
+
