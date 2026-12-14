@@ -13,10 +13,12 @@
  * Most pages flip those with their theme, so the switch follows the page.
  *
  * Everything is drawn from one number t (0 = sun, 0.5 = total eclipse, 1 =
- * moon): the knob slides across, a disc slides over the sun until only a thin
- * corona ring is left, then moves on to leave a crescent; rays fold away and a
- * few stars come out. Click (or Space/Enter) plays it; drag the knob to scrub
- * it and it settles to the nearer end. The theme flips at totality.
+ * moon): the knob slides across in one smooth motion while a disc passes over
+ * the sun (a thin corona ring at the midpoint) and leaves a crescent; rays fold
+ * away and a few stars come out. Click (or Space/Enter) plays it; drag the knob to scrub
+ * it and it settles to the nearer end. The theme changes as the knob starts
+ * moving, and fadeTheme() eases the page's colours over the same time, so the
+ * switch and the page move together in one smooth motion.
  */
 
 export interface SkySwitch {
@@ -28,7 +30,7 @@ export interface SkySwitch {
 
 export interface SkySwitchOptions {
   dark: boolean
-  /** Called when the theme should change: as the eclipse goes total, or as a drag settles. */
+  /** Called when the theme should change: as the knob sets off (wrap the change in fadeTheme), or as a drag settles. */
   onChange(dark: boolean): void
   label?: string
   /** Extra class on the button. */
@@ -37,17 +39,19 @@ export interface SkySwitchOptions {
 
 const W = 52, H = 28, P = 3, K = H - 2 * P // track, padding, knob
 const TRAVEL = W - K - 2 * P
+/** How long the switch takes end to end; fadeTheme() uses the same, so the page keeps pace with the knob. */
+export const SKY_MS = 750
 
 const CSS = `
 .sky{position:relative;display:inline-block;flex:none;width:${W}px;height:${H}px;padding:0;border:0;border-radius:${H / 2}px;cursor:pointer;
   background:var(--sky-track,rgb(0 0 0/.07));box-shadow:inset 0 0 0 1px var(--sky-line,rgb(0 0 0/.06));color:var(--sky-ink,currentColor);
   -webkit-tap-highlight-color:transparent;touch-action:pan-y;user-select:none;-webkit-user-select:none;vertical-align:middle;
-  transition:background-color .3s ease,box-shadow .3s ease}
+  transition:background-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),box-shadow ${SKY_MS}ms cubic-bezier(.65,0,.35,1)}
 .sky:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .sky-stars{position:absolute;inset:0;display:block;pointer-events:none}
 .sky-knob{position:absolute;top:${P}px;left:${P}px;width:${K}px;height:${K}px;border-radius:50%;pointer-events:none;will-change:transform;
   background:var(--sky-knob,#fff);box-shadow:0 1px 2px rgb(0 0 0/.12),0 0 0 .5px rgb(0 0 0/.06);
-  transition:background-color .3s ease,scale .16s cubic-bezier(.23,1,.32,1)}
+  transition:background-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),scale .16s cubic-bezier(.23,1,.32,1)}
 .sky:active .sky-knob{scale:.92}
 .sky-knob svg{display:block}
 @media (prefers-reduced-motion:reduce){.sky,.sky-knob{transition:none}}
@@ -55,10 +59,33 @@ const CSS = `
 
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-/** Slow through totality, eased at both ends. */
-function ease(u: number) {
-  const g = 0.5 - Math.cos(Math.PI * u) / 2
-  return g + (0.55 * Math.sin(2 * Math.PI * g)) / (2 * Math.PI)
+/** One smooth ease-in-out, no pause in the middle. */
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
+
+
+const FADE_CSS = `html.sky-fading,html.sky-fading *,html.sky-fading *::before,html.sky-fading *::after{
+  transition:background-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),border-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),
+  outline-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),box-shadow ${SKY_MS}ms cubic-bezier(.65,0,.35,1),fill ${SKY_MS}ms cubic-bezier(.65,0,.35,1),stroke ${SKY_MS}ms cubic-bezier(.65,0,.35,1),
+  opacity ${SKY_MS}ms cubic-bezier(.65,0,.35,1) !important}`
+let fadeT = 0
+/**
+ * Change the theme with every colour on the page easing over at the switch's pace, instead of snapping.
+ * `apply` makes the change (sets data-theme, a class, ...). Skipped under reduced motion.
+ */
+export function fadeTheme(apply: () => void) {
+  const html = document.documentElement
+  if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return }
+  if (!document.getElementById('sky-fade-css')) {
+    const s = document.createElement('style')
+    s.id = 'sky-fade-css'
+    s.textContent = FADE_CSS
+    document.head.appendChild(s)
+  }
+  html.classList.add('sky-fading')
+  void html.offsetWidth // let the transition rule land before the colours change
+  apply()
+  window.clearTimeout(fadeT)
+  fadeT = window.setTimeout(() => html.classList.remove('sky-fading'), SKY_MS + 80)
 }
 
 let uid = 0
@@ -140,17 +167,16 @@ export function skySwitch(opts: SkySwitchOptions): SkySwitch {
   function go(to: number, report = true) {
     cancelAnimationFrame(raf)
     const from = t
-    if (reduced() || from === to) { t = to; if (report) cross(t); paint(); return }
-    const dur = 1300 * Math.abs(to - from)
+    // The page starts changing with the knob, so both finish together.
+    if (report) cross(to)
+    if (reduced() || from === to) { t = to; paint(); return }
+    const dur = SKY_MS * Math.max(0.35, Math.abs(to - from))
     const start = performance.now()
     const step = (now: number) => {
       const u = clamp((now - start) / dur)
       t = lerp(from, to, ease(u))
-      // Flip the page at totality, not before.
-      if (report && ((to > from && t >= 0.5) || (to < from && t < 0.5))) cross(t)
       paint()
       if (u < 1) raf = requestAnimationFrame(step)
-      else if (report) cross(t)
     }
     raf = requestAnimationFrame(step)
   }
