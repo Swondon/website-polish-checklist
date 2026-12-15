@@ -1,37 +1,31 @@
 /**
- * Sky switch: a light/dark mode switch where the moon eclipses the sun.
+ * Sky switch: a small light/dark mode switch where the moon eclipses the sun.
  *
  * One plain-DOM piece with no dependencies, shared by swondon.com (the
  * checklist's dark mode item) and the Otium dashboard (src/dashboard/sky.ts
  * there), so the two stay the same. Modelled on Apoorv Darshan's Eclipse toggle
- * (github.com/apoorvdarshan/eclipse-toggle, MIT), redrawn in SVG and CSS, no WebGL.
+ * (github.com/apoorvdarshan/eclipse-toggle, MIT), but kept plain: one ink colour
+ * and the page's own track and knob, so it sits in any page.
  *
- * A clear glass knob slides along a track that shows a faint sun at one end and
- * a faint moon at the other. Inside the knob, everything is drawn from one
- * number t (0 = sun, 1 = moon):
- *   - the sun's rays fold away and the sun warms from ink to gold;
- *   - the moon's disc slides over it; a diamond-ring flash (a bright bead with a
- *     short streak) fires as the last of the sun goes;
- *   - the knob darkens and a thin glowing corona ring is held for about half a
- *     second (the switch slows right down here, on purpose: that's the eclipse);
- *   - the disc moves on, the ring opens into the crescent moon and cools to ink.
+ * The knob slides along a track that shows a faint sun at one end and a faint
+ * moon at the other. On the knob, everything is drawn from one number t
+ * (0 = sun, 1 = moon): the rays fold away, the moon's disc slides over the sun,
+ * a tiny diamond-ring bead shows as the last of it goes, a thin ring holds for a
+ * beat, then the ring opens into the crescent moon.
  * Going back plays the same path in reverse. The theme changes at the edge of
  * totality (as the sun goes, or as it comes back), with no page fade.
  *
  * Motion is a pace field rather than a fixed curve: the knob leaves at once,
- * glides, holds its breath at totality, then lands on a spring. Reversing or
+ * slows for a beat at totality, then lands on a spring (about half a second). Reversing or
  * dragging mid-way stays smooth. Click, Space/Enter or the arrow keys play it;
  * drag the knob to scrub it and it settles to the nearer end.
  *
  * Colours come from the page. Set these on the switch or any parent
  * (defaults in brackets):
- *   --sky-track  track fill               [rgb(0 0 0 / .06)]
- *   --sky-line   track hairline           [rgb(0 0 0 / .08)]
+ *   --sky-track  track fill               [rgb(0 0 0 / .07)]
+ *   --sky-line   track hairline           [rgb(0 0 0 / .06)]
+ *   --sky-knob   knob fill                [#fff]
  *   --sky-ink    sun / moon / slot icons  [currentColor]
- *   --sky-knob   glass tint               [rgb(255 255 255 / .3)]
- *   --sky-sheen  glass highlight          [rgb(255 255 255 / .55)]
- *   --sky-glow   the eclipse's gold       [#f2c66d]
- *   --sky-night  the knob at totality     [#0d0d10]
  */
 
 export interface SkySwitch {
@@ -50,28 +44,23 @@ export interface SkySwitchOptions {
   className?: string
 }
 
-const W = 64, H = 32, P = 3 // track, padding
-const KH = H - 2 * P, KW = 34 // the glass knob is a short pill
+const W = 56, H = 28, P = 3 // track, padding
+const KH = H - 2 * P, KW = KH // round knob
 const TRAVEL = W - 2 * P - KW
 const CX = KW / 2, CY = KH / 2
 /** About how long a full switch takes, end to end. */
-export const SKY_MS = 1300
+export const SKY_MS = 550
 
 const CSS = `
 .sky{position:relative;display:inline-block;flex:none;width:${W}px;height:${H}px;padding:0;border:0;border-radius:${H / 2}px;cursor:pointer;
-  background:var(--sky-track,rgb(0 0 0/.06));box-shadow:inset 0 0 0 1px var(--sky-line,rgb(0 0 0/.08)),inset 0 1px 2px rgb(0 0 0/.06);
+  background:var(--sky-track,rgb(0 0 0/.07));box-shadow:inset 0 0 0 1px var(--sky-line,rgb(0 0 0/.06));
   color:var(--sky-ink,currentColor);-webkit-tap-highlight-color:transparent;touch-action:pan-y;user-select:none;-webkit-user-select:none;vertical-align:middle}
 .sky:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .sky-slots{position:absolute;inset:0;display:block;pointer-events:none}
-.sky-knob{position:absolute;top:${P}px;left:${P}px;width:${KW}px;height:${KH}px;border-radius:${KH / 2}px;pointer-events:none;will-change:transform;
-  background-color:var(--sky-knob,rgb(255 255 255/.3));
-  background-image:linear-gradient(180deg,var(--sky-sheen,rgb(255 255 255/.55)),transparent 55%,rgb(255 255 255/.08));
-  -webkit-backdrop-filter:blur(1.5px) saturate(1.4);backdrop-filter:blur(1.5px) saturate(1.4);
-  box-shadow:inset 0 1px .5px rgb(255 255 255/.75),inset 0 -1px 1px rgb(0 0 0/.12),inset 0 0 0 .5px rgb(255 255 255/.35),
-    0 1px 2px rgb(0 0 0/.14),0 4px 10px -3px rgb(0 0 0/.22);
-  transition:scale .2s cubic-bezier(.34,1.56,.64,1)}
+.sky-knob{position:absolute;top:${P}px;left:${P}px;width:${KW}px;height:${KH}px;border-radius:50%;pointer-events:none;will-change:transform;
+  background:var(--sky-knob,#fff);box-shadow:0 1px 2px rgb(0 0 0/.12),0 0 0 .5px rgb(0 0 0/.06);transition:scale .16s cubic-bezier(.23,1,.32,1)}
 .sky-knob svg{display:block;overflow:visible}
-.sky:active .sky-knob{scale:1.07 .93}
+.sky:active .sky-knob{scale:.92}
 `
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -84,7 +73,7 @@ const HOLD_TO = 0.6 // the ring opens into the crescent
 /** Pace (t per second): a glide, a held breath at totality, then the glide again. */
 function pace(t: number) {
   const hold = smooth((t - (GONE - 0.07)) / 0.06) * (1 - smooth((t - HOLD_TO) / 0.05))
-  return lerp(2, 0.27, hold)
+  return lerp(3.4, 1.1, hold)
 }
 
 let uid = 0
@@ -111,37 +100,25 @@ export function skySwitch(opts: SkySwitchOptions): SkySwitch {
   const sunX = P + KW / 2, moonX = W - P - KW / 2, my = H / 2
   el.innerHTML = `
   <svg class="sky-slots" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-    <g data-slot-sun fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><circle cx="${sunX}" cy="${my}" r="2.6"/>${rays(sunX, my, 4.3, 5.8)}</g>
-    <path data-slot-moon fill="currentColor" d="M${moonX + 1.6} ${my - 4.6}a4.6 4.6 0 1 0 3 7.4a3.7 3.7 0 1 1 -3 -7.4z"/>
+    <g data-slot-sun fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><circle cx="${sunX}" cy="${my}" r="2.1"/>${rays(sunX, my, 3.6, 4.8)}</g>
+    <path data-slot-moon fill="currentColor" d="M${moonX + 1.3} ${my - 3.8}a3.8 3.8 0 1 0 2.5 6.1a3 3 0 1 1 -2.5 -6.1z"/>
   </svg>
   <span class="sky-knob" aria-hidden="true"><svg width="${KW}" height="${KH}" viewBox="0 0 ${KW} ${KH}">
     <defs>
       <mask id="${id}-m" maskUnits="userSpaceOnUse" x="-${KW}" y="-${KH}" width="${KW * 3}" height="${KH * 3}">
         <rect x="-${KW}" y="-${KH}" width="${KW * 3}" height="${KH * 3}" fill="#fff"/><circle data-occ fill="#000"/>
       </mask>
-      <filter id="${id}-b" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.3"/></filter>
     </defs>
-    <rect data-night width="${KW}" height="${KH}" rx="${KH / 2}" style="fill:var(--sky-night,#0d0d10)"/>
-    <g data-rays fill="none" stroke-linecap="round" stroke-width="1.4" style="stroke:currentColor">${rays(CX, CY, 6, 7.9)}</g>
-    <circle data-halo cx="${CX}" cy="${CY}" fill="none" stroke-width="2.4" filter="url(#${id}-b)" style="stroke:var(--sky-glow,#f2c66d)"/>
-    <g mask="url(#${id}-m)">
-      <circle data-ink cx="${CX}" cy="${CY}" style="fill:currentColor"/>
-      <circle data-hot cx="${CX}" cy="${CY}" style="fill:var(--sky-glow,#f2c66d)"/>
-    </g>
-    <g data-flare>
-      <circle data-fg r="3" filter="url(#${id}-b)" style="fill:var(--sky-glow,#f2c66d)"/>
-      <line data-streak stroke="#fff" stroke-width=".5" stroke-linecap="round"/>
-      <circle data-fc r="1.1" fill="#fff"/>
-    </g>
+    <g data-rays fill="none" stroke-linecap="round" stroke-width="1.4" style="stroke:currentColor">${rays(CX, CY, 6.2, 8)}</g>
+    <circle data-ink cx="${CX}" cy="${CY}" mask="url(#${id}-m)" style="fill:currentColor"/>
+    <circle data-bead r="1" style="fill:currentColor"/>
   </svg></span>`
 
   const q = <T extends Element>(s: string) => el.querySelector(s) as T
   const knob = q<HTMLElement>('.sky-knob')
   const slotSun = q<SVGGElement>('[data-slot-sun]'), slotMoon = q<SVGPathElement>('[data-slot-moon]')
-  const night = q<SVGRectElement>('[data-night]'), raysG = q<SVGGElement>('[data-rays]'), halo = q<SVGCircleElement>('[data-halo]')
-  const occ = q<SVGCircleElement>('[data-occ]'), ink = q<SVGCircleElement>('[data-ink]'), hot = q<SVGCircleElement>('[data-hot]')
-  const flare = q<SVGGElement>('[data-flare]'), fg = q<SVGCircleElement>('[data-fg]'), fc = q<SVGCircleElement>('[data-fc]')
-  const streak = q<SVGLineElement>('[data-streak]')
+  const raysG = q<SVGGElement>('[data-rays]'), occ = q<SVGCircleElement>('[data-occ]'), ink = q<SVGCircleElement>('[data-ink]')
+  const bead = q<SVGCircleElement>('[data-bead]')
   const set = (n: Element, a: Record<string, number | string>) => { for (const k in a) n.setAttribute(k, String(a[k])) }
 
   let t = opts.dark ? 1 : 0
@@ -154,16 +131,16 @@ export function skySwitch(opts: SkySwitchOptions): SkySwitch {
   function paint() {
     const k = clamp(t)
     knob.style.transform = `translateX(${k * TRAVEL}px)`
-    slotSun.setAttribute('opacity', String(0.32 * clamp(k * 3)))
-    slotMoon.setAttribute('opacity', String(0.32 * clamp((1 - k) * 3)))
+    slotSun.setAttribute('opacity', String(0.28 * clamp(k * 3)))
+    slotMoon.setAttribute('opacity', String(0.28 * clamp((1 - k) * 3)))
 
     // Rays fold away first.
     const ray = 1 - smooth((t - 0.06) / 0.3)
     set(raysG, { opacity: ray, transform: `translate(${CX} ${CY}) rotate(${(1 - ray) * 40}) scale(${lerp(0.55, 1, ray)}) translate(${-CX} ${-CY})` })
 
     // The sun is small; past totality the disc grows into the moon.
-    const R = lerp(3.9, 6, smooth((t - HOLD_TO + 0.06) / 0.36))
-    ink.setAttribute('r', String(R)); hot.setAttribute('r', String(R))
+    const R = lerp(3.8, 5.4, smooth((t - HOLD_TO + 0.06) / 0.36))
+    ink.setAttribute('r', String(R))
 
     // The moon's disc: in from the lower left, dead centre (leaving a hairline ring) through totality, then on to
     // the upper right, leaving a crescent.
@@ -179,20 +156,9 @@ export function skySwitch(opts: SkySwitchOptions): SkySwitch {
     }
     set(occ, { cx: CX + dx, cy: CY + dy, r })
 
-    // Totality: the knob darkens, the sun is white-hot gold, a soft corona glows round the ring.
-    const tot = smooth((t - (GONE - 0.06)) / 0.06) * (1 - smooth((t - HOLD_TO) / 0.08))
-    night.setAttribute('opacity', String(tot * 0.85))
-    set(halo, { r: R, opacity: tot * 0.9 })
-    hot.setAttribute('opacity', String(smooth((t - 0.22) / 0.2) * (1 - smooth((t - HOLD_TO) / 0.3))))
-
-    // Diamond ring: one bright bead where the last of the sun goes, with a short streak. Sharp on the ring side,
-    // a longer afterglow on the sun side.
-    const w = t < GONE ? 0.03 : 0.014
-    const f = Math.exp(-(((t - GONE) / w) ** 2))
-    const bx = CX + R * 0.93, by = CY - R * 0.3
-    flare.setAttribute('opacity', String(f))
-    set(fg, { cx: bx, cy: by }); set(fc, { cx: bx, cy: by, r: 0.7 + f * 0.6 })
-    set(streak, { x1: bx - 5.5 * f, x2: bx + 5.5 * f, y1: by, y2: by, opacity: 0.65 })
+    // Diamond ring: one small bead where the last of the sun goes.
+    const f = Math.exp(-(((t - GONE) / (t < GONE ? 0.04 : 0.02)) ** 2))
+    set(bead, { cx: CX + R * 0.93, cy: CY - R * 0.3, r: 0.4 + f * 0.7, opacity: f })
   }
 
   // The theme flips at the edge of totality, whichever way it's going.
