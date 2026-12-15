@@ -17,7 +17,7 @@
  * the sun (a thin corona ring at the midpoint) and leaves a crescent; rays fold
  * away and a few stars come out. Click (or Space/Enter) plays it; drag the knob to scrub
  * it and it settles to the nearer end. The theme changes as the knob starts
- * moving, and fadeTheme() eases the page's colours over the same time, so the
+ * moving, and fadeTheme() crossfades the page over the same time, so the
  * switch and the page move together in one smooth motion.
  */
 
@@ -30,8 +30,8 @@ export interface SkySwitch {
 
 export interface SkySwitchOptions {
   dark: boolean
-  /** Called when the theme should change: as the knob sets off (wrap the change in fadeTheme), or as a drag settles. */
-  onChange(dark: boolean): void
+  /** Called when the theme should change: as the knob sets off (wrap the change in fadeTheme(apply, el)), or as a drag settles. */
+  onChange(dark: boolean, el: HTMLButtonElement): void
   label?: string
   /** Extra class on the button. */
   className?: string
@@ -63,29 +63,30 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
 
 
-const FADE_CSS = `html.sky-fading,html.sky-fading *,html.sky-fading *::before,html.sky-fading *::after{
-  transition:background-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),border-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),
-  outline-color ${SKY_MS}ms cubic-bezier(.65,0,.35,1),box-shadow ${SKY_MS}ms cubic-bezier(.65,0,.35,1),fill ${SKY_MS}ms cubic-bezier(.65,0,.35,1),stroke ${SKY_MS}ms cubic-bezier(.65,0,.35,1),
-  opacity ${SKY_MS}ms cubic-bezier(.65,0,.35,1) !important}`
-let fadeT = 0
+// The page change is one crossfade of two pictures of the page (the View Transitions API), which the browser runs off
+// the main thread. Easing every element's colours instead was far too slow on big pages (4 frames a second on the
+// Otium dashboard). The switch you pressed is lifted out of the pictures so it keeps moving live on top.
+const FADE_CSS = `::view-transition-old(root),::view-transition-new(root){animation-duration:${SKY_MS}ms;animation-timing-function:cubic-bezier(.65,0,.35,1)}
+::view-transition-old(sky-switch){display:none}::view-transition-new(sky-switch){animation:none}
+::view-transition-group(sky-switch){animation:none}`
+type VT = { finished: Promise<void> }
 /**
- * Change the theme with every colour on the page easing over at the switch's pace, instead of snapping.
- * `apply` makes the change (sets data-theme, a class, ...). Skipped under reduced motion.
+ * Change the theme with the whole page crossfading at the switch's pace, instead of snapping. `apply` makes the
+ * change (sets data-theme, a class, ...). `from` is the switch that was pressed, kept live above the fade.
+ * Browsers without view transitions, and reduced motion, change straight away.
  */
-export function fadeTheme(apply: () => void) {
-  const html = document.documentElement
-  if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return }
+export function fadeTheme(apply: () => void, from?: HTMLElement) {
+  const start = (document as Document & { startViewTransition?: (cb: () => void) => VT }).startViewTransition
+  if (!start || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)) { apply(); return }
   if (!document.getElementById('sky-fade-css')) {
     const s = document.createElement('style')
     s.id = 'sky-fade-css'
     s.textContent = FADE_CSS
     document.head.appendChild(s)
   }
-  html.classList.add('sky-fading')
-  void html.offsetWidth // let the transition rule land before the colours change
-  apply()
-  window.clearTimeout(fadeT)
-  fadeT = window.setTimeout(() => html.classList.remove('sky-fading'), SKY_MS + 80)
+  if (from) from.style.setProperty('view-transition-name', 'sky-switch')
+  const vt = start.call(document, apply)
+  void vt.finished.finally(() => { if (from) from.style.removeProperty('view-transition-name') })
 }
 
 let uid = 0
@@ -160,7 +161,7 @@ export function skySwitch(opts: SkySwitchOptions): SkySwitch {
 
   function cross(next: number) {
     const d = next >= 0.5
-    if (d !== dark) { dark = d; el.setAttribute('aria-checked', String(dark)); opts.onChange(dark) }
+    if (d !== dark) { dark = d; el.setAttribute('aria-checked', String(dark)); opts.onChange(dark, el) }
   }
 
   const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
