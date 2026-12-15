@@ -25,4 +25,4 @@ Ask Claude to review or build a page, for example:
 
 `SKILL.md` is generated from the checklist on swondon.com (`public/checklist.md` and `src/design/checklistInfo.ts` in that site's repo, via `scripts/checklist-skill.mjs`). Edit it there and copy the output here, so the page and the skill stay the same.
 
-`sky-switch.ts` is the sun-to-moon dark mode switch from the "Add a dark mode" item (`src/components/skySwitch.ts` on swondon.com). Plain DOM, no dependencies; colour it with `--sky-track`, `--sky-line`, `--sky-knob` and `--sky-ink`.
+`sky-switch.ts` is the dark mode switch from the "Add a dark mode" item (`src/components/skySwitch.ts` on swondon.com): a glass knob where the moon eclipses the sun, with a held corona ring and a diamond-ring flash. Plain DOM and SVG, no dependencies; based on Apoorv Darshan's [Eclipse toggle](https://github.com/apoorvdarshan/eclipse-toggle) (MIT). Colour it with `--sky-track`, `--sky-line`, `--sky-ink`, `--sky-knob`, `--sky-sheen`, `--sky-glow` and `--sky-night`.
